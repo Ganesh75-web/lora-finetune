@@ -29,10 +29,11 @@ all complete and green.
   (or push `space/` to a new HF Space repo manually).
 
 ## 5. Full holdout + OOD eval (live)
-- **Blocked on**: trained model from step 1.
-- **What's ready**: `eval/run_eval.py` (live mode), placeholder
-  `eval/fixtures/{holdout,ood}_sample.jsonl`. Real fixtures generated post-train;
-  OOD set scraped fresh (IDs disjoint from all 1,483).
+- **Blocked on**: trained model from step 1 plus real base/adaptor inference wiring.
+- **What's ready**: `eval/run_eval.py --smoke`, metric functions, and placeholder
+  `eval/fixtures/{holdout,ood}_sample.jsonl`. Non-smoke eval intentionally exits
+  non-zero until it uses real base/fine-tuned predictions. Real fixtures generated
+  post-train; OOD set scraped fresh (IDs disjoint from all 1,483).
 - **Pass gate**: holdout ΔF1 ≥ +0.10 (NOT weakened).
 
 ## 6. GitHub repo

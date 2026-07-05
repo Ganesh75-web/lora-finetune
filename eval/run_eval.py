@@ -58,17 +58,19 @@ def _eval_split(lines: list[str], predict_fn) -> float:
 
 
 def run_eval(smoke: bool = False) -> dict:
-    if smoke:
-        # Smoke is a mocked plumbing check — fixture and mock predictions agree so
-        # finetuned demonstrably beats base (does NOT weaken the real ΔF1>=0.10 gate).
-        # gold has both skills; base partial-recall, finetuned perfect.
-        test_lines = [
-            '{"description":"Need Python and PyTorch.","gold":"[\\"python\\", \\"pytorch\\"]"}'
-        ]
-        ood_lines = test_lines
-    else:
-        test_lines = _read_lines(FIXTURES / "holdout_sample.jsonl")
-        ood_lines = _read_lines(FIXTURES / "ood_sample.jsonl")
+    if not smoke:
+        raise RuntimeError(
+            "Full eval requires a trained adapter and real base/fine-tuned predictions; "
+            "run Kaggle training first, then wire the adapter inference path."
+        )
+
+    # Smoke is a mocked plumbing check — fixture and mock predictions agree so
+    # finetuned demonstrably beats base (does NOT weaken the real ΔF1>=0.10 gate).
+    # gold has both skills; base partial-recall, finetuned perfect.
+    test_lines = [
+        '{"description":"Need Python and PyTorch.","gold":"[\\"python\\", \\"pytorch\\"]"}'
+    ]
+    ood_lines = test_lines
 
     base_test = _eval_split(test_lines, _predict_base)
     ft_test = _eval_split(test_lines, _predict_finetuned)
@@ -97,7 +99,11 @@ def main() -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("--smoke", action="store_true")
     args = parser.parse_args()
-    report = run_eval(smoke=args.smoke)
+    try:
+        report = run_eval(smoke=args.smoke)
+    except RuntimeError as exc:
+        print(json.dumps({"pass": False, "smoke": args.smoke, "error": str(exc)}, indent=2))
+        return 1
     print(json.dumps({"pass": report["pass"], "smoke": report["smoke"]}, indent=2))
     if not args.smoke and not report["pass"]:
         return 1
