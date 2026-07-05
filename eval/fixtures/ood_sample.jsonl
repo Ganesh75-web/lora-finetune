@@ -1,0 +1,3 @@
+{"description": "We seek a GenAI engineer skilled in LangChain, vector databases, and RAG.", "gold": "[\"langchain\", \"vector database\", \"rag\"]"}
+{"description": "NLP researcher with transformer, bert, and pytorch background.", "gold": "[\"transformer\", \"bert\", \"pytorch\"]"}
+{"description": "Platform engineer for Triton inference server and TensorRT.", "gold": "[\"triton\", \"tensorrt\"]"}

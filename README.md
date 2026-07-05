@@ -1,0 +1,64 @@
+# lora-finetune — QLoRA JD skill extractor
+
+[![CI](https://github.com/vardh/lora-finetune/actions/workflows/ci.yml/badge.svg)](https://github.com/vardh/lora-finetune/actions/workflows/ci.yml)
+[![Adapter](https://img.shields.io/badge/%F0%9F%A4%97%20Adapter-planned-blue)](https://huggingface.co/vardh/qwen2.5-1.5b-jd-skills-lora)
+[![GGUF](https://img.shields.io/badge/%F0%9F%A4%97%20GGUF-planned-blue)](https://huggingface.co/vardh/qwen2.5-1.5b-jd-skills-gguf)
+
+QLoRA fine-tunes **Qwen2.5-1.5B-Instruct** on 1,483 labeled JDs from
+[jd-intel](../..) for skill extraction. Publishes a LoRA adapter + merged
+**GGUF Q4_K_M** to HF Hub, with a live CPU demo via `llama-cpp-python`.
+
+## What it does
+Takes a job description, returns a JSON array of technical skills. The local
+package handles data prep (SQLite → instruction JSONL) and the base-vs-finetuned
+F1 eval harness; training runs on Kaggle GPU.
+
+## Architecture
+```
+jd-intel SQLite (1,483 JDs)
+  → data_prep (80/10/10 split, robust skills_json parsing)
+  → instruction JSONL (Qwen chat template)
+  → Kaggle QLoRA (forge train / kaggle/notebook_template.py)
+  → merge + GGUF Q4_K_M convert
+  → HF Hub adapter + GGUF
+  → HF Space inference (llama-cpp-python, CPU)
+```
+
+## Skills demonstrated (mapped to JD-corpus demand)
+
+| Skill | Demand % (1,483 AI/ML JDs) | Where in this repo |
+|---|---|---|
+| fine-tuning | 11% genai | `recipes/qlora-skills.yaml`, `kaggle/notebook_template.py` |
+| PyTorch | 11% overall · 17% aiml | training stack (transformers/PEFT) |
+| HF transformers | core ML | `kaggle/notebook_template.py` |
+| PEFT / LoRA | fine-tuning stack | LoRA config r=16 α=32, NF4 4-bit |
+| datasets & eval | ML engineering | `src/lora_finetune/data_prep.py`, `eval/` |
+| LLM | 23% | Qwen2.5-Instruct fine-tune |
+| CI/CD · Docker | 13% | `.github/workflows/ci.yml`, `Dockerfile` |
+
+## Eval results
+Pass gate: holdout **ΔF1 ≥ +0.10** over base zero-shot. See
+[eval/results.json](eval/results.json) (smoke currently; live numbers land after
+the Kaggle training run).
+
+## Run locally
+```powershell
+pip install -e ".[dev]"                       # CPU-only, Windows-safe
+python -m lora_finetune.data_prep             # SQLite -> data/processed/*.jsonl
+python -m pytest -q                           # data_prep + metrics + eval unit tests
+python eval/run_eval.py --smoke               # mocked harness, zero spend
+```
+
+## Training (Kaggle GPU — manual)
+```powershell
+# forge train recipes/qlora-skills.yaml      # or run kaggle/notebook_template.py
+# forge publish                              # adapter + GGUF -> HF Hub
+```
+Needs `HF_TOKEN` + Kaggle GPU quota. ~2-4h on P100. See `DESIGN.md`.
+
+## How it was built (agent-driven note)
+Built by Claude Code via TDD micro-steps. Heavy GPU deps (bitsandbytes/trl) are
+isolated behind the `[train]` extra so local + CI stay Windows-safe and free.
+Skill parsing is robust to the real jd-intel `{"skills":[{"name":...}]}` shape
+plus the bare-array forms. NVIDIA NIM is the optional base-model eval fallback
+only; Groq/Gemini are optional fallbacks.
