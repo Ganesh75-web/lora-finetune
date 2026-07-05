@@ -18,7 +18,7 @@ F1 eval harness; training runs on Kaggle GPU.
 jd-intel SQLite (1,483 JDs)
   → data_prep (80/10/10 split, robust skills_json parsing)
   → instruction JSONL (Qwen chat template)
-  → Kaggle QLoRA (forge train / kaggle/notebook_template.py)
+  → Kaggle QLoRA (manual: kaggle/notebook_template.py; forge not built)
   → merge + GGUF Q4_K_M convert
   → HF Hub adapter + GGUF
   → HF Space inference (llama-cpp-python, CPU)
@@ -51,10 +51,13 @@ python eval/run_eval.py --smoke               # mocked harness, zero spend
 
 ## Training (Kaggle GPU — manual)
 ```powershell
-# forge train recipes/qlora-skills.yaml      # or run kaggle/notebook_template.py
-# forge publish                              # adapter + GGUF -> HF Hub
+# forge is NOT built for this portfolio — run the Kaggle notebook directly:
+#   1. upload kaggle/notebook_template.py + data/processed/*.jsonl to a Kaggle kernel
+#   2. run on P100/T4 (~2-4h) -> adapter -> outputs/qlora-skills/adapter
+#   3. merge + convert_hf_to_gguf.py + llama-quantize Q4_K_M  (cells in the plan)
+#   4. huggingface_hub upload adapter + GGUF to the target repos
 ```
-Needs `HF_TOKEN` + Kaggle GPU quota. ~2-4h on P100. See `DESIGN.md`.
+Needs `HF_TOKEN` + Kaggle GPU quota. See `DESIGN.md` and `plan/FORGE-STRATEGY.md`.
 
 ## How it was built (agent-driven note)
 Built by Claude Code via TDD micro-steps. Heavy GPU deps (bitsandbytes/trl) are

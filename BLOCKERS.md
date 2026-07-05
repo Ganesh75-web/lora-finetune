@@ -10,8 +10,10 @@ all complete and green.
 - **What's ready**: `recipes/qlora-skills.yaml`, `kaggle/notebook_template.py`,
   `kaggle/requirements.txt`, `data/processed/{train,val,test}.jsonl` (1,483 rows,
   real split 1186/148/149) generated locally.
-- **To run**: `forge train recipes/qlora-skills.yaml` (or upload notebook + JSONL
-  to Kaggle manually). Outputs adapter to `outputs/qlora-skills/adapter`.
+- **To run**: upload `kaggle/notebook_template.py` + the processed JSONL to
+  Kaggle and run the kernel on GPU (`forge train` is **not built** — the manual
+  Kaggle path is the chosen fallback; see `plan/FORGE-STRATEGY.md`). Outputs
+  adapter to `outputs/qlora-skills/adapter`.
 
 ## 2. GGUF merge + quantize (Kaggle)
 - **Blocked on**: trained adapter from step 1.
@@ -25,8 +27,9 @@ all complete and green.
 ## 4. HF Space deploy
 - **Blocked on**: published GGUF from step 3.
 - **What's ready**: `space/app.py`, `space/requirements.txt`.
-- **To run**: `forge deploy-space --repo-id vardh/jd-skill-extractor --hardware cpu-basic`
-  (or push `space/` to a new HF Space repo manually).
+- **To run**: push `space/` to a new HF Space repo (`vardh/jd-skill-extractor`)
+  manually (`forge deploy-space` is **not built** — manual push is the chosen
+  fallback; see `plan/FORGE-STRATEGY.md`).
 
 ## 5. Full holdout + OOD eval (live)
 - **Blocked on**: trained model from step 1 plus real base/adaptor inference wiring.

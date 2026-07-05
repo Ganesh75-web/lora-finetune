@@ -24,7 +24,7 @@ Metric: macro-averaged per-JD F1 of extracted skill set vs `skills_json` ground 
 jd-intel SQLite (1,483 labeled JDs)
    ↓ data_prep.export_jsonl + split_dataset (80/10/10, seed=42)
 instruction JSONL  (Qwen chat template, JSON-array target)
-   ↓ Kaggle QLoRA (forge train / notebook_template.py)
+   ↓ Kaggle QLoRA (manual: notebook_template.py; forge not built)
 Qwen2.5-1.5B-Instruct + LoRA adapter (r=16, α=32, NF4 4-bit)
    ↓ merge_and_unload → convert_hf_to_gguf.py → llama-quantize Q4_K_M
 HF Hub adapter repo + GGUF repo
