@@ -1,12 +1,19 @@
 # lora-finetune — QLoRA JD skill extractor
 
-[![CI](https://github.com/vardh/lora-finetune/actions/workflows/ci.yml/badge.svg)](https://github.com/vardh/lora-finetune/actions/workflows/ci.yml)
-[![Adapter](https://img.shields.io/badge/%F0%9F%A4%97%20Adapter-planned-blue)](https://huggingface.co/vardh/qwen2.5-1.5b-jd-skills-lora)
-[![GGUF](https://img.shields.io/badge/%F0%9F%A4%97%20GGUF-planned-blue)](https://huggingface.co/vardh/qwen2.5-1.5b-jd-skills-gguf)
+[![CI](https://github.com/vardhineediganesh877-ui/lora-finetune/actions/workflows/ci.yml/badge.svg)](https://github.com/vardhineediganesh877-ui/lora-finetune/actions/workflows/ci.yml)
+[![repo](https://img.shields.io/badge/repo-vardhineediganesh877--ui%2Flora--finetune-blue)](https://github.com/vardhineediganesh877-ui/lora-finetune)
+[![Adapter](https://img.shields.io/badge/%F0%9F%A4%97%20Adapter-blocked%20(Kaggle%20GPU%20quota)-lightgrey)](https://huggingface.co/wargunashes/qwen2.5-1.5b-jd-skills-lora)
+[![GGUF](https://img.shields.io/badge/%F0%9F%A4%97%20GGUF-blocked%20(Kaggle%20GPU%20quota)-lightgrey)](https://huggingface.co/wargunashes/qwen2.5-1.5b-jd-skills-gguf)
 
 QLoRA fine-tunes **Qwen2.5-1.5B-Instruct** on 1,483 labeled JDs from
 [jd-intel](../..) for skill extraction. Publishes a LoRA adapter + merged
 **GGUF Q4_K_M** to HF Hub, with a live CPU demo via `llama-cpp-python`.
+
+> **Status:** code, data prep, eval harness, recipe, and the GitHub repo are
+> complete. The training → publish → live-eval chain is **gated on Kaggle GPU**:
+> a 2026-07-06 probe (`enable_gpu:true` kernel returned `torch 2.10.0+cpu`,
+> `cuda_available:false`) confirmed no GPU is currently granted to the account
+> (quota/access). See [`BLOCKERS.md`](BLOCKERS.md).
 
 ## What it does
 Takes a job description, returns a JSON array of technical skills. The local
