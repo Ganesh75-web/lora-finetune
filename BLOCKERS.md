@@ -33,14 +33,16 @@ artifacts until a GPU is granted.
 | --- | --- |
 | GitHub repo | https://github.com/vardhineediganesh877-ui/lora-finetune (public, default branch `main`) |
 | Kaggle auth | `KAGGLE_API_TOKEN` verified working (user `ganeshvardhineedi`, `ACCESS_TOKEN` method) |
+| **Kaggle dataset** | `ganeshvardhineedi/jd-skills` (private, v2, `ready`) — `train/val/test.jsonl` (1186/148/149). The notebook's `/kaggle/input/jd-skills/*.jsonl` paths now resolve. URL: https://www.kaggle.com/datasets/ganeshvardhineedi/jd-skills |
 | Local code | data prep, metrics, eval harness (smoke), recipe, Dockerfile, CI config — all green |
 
 ## Remaining steps (all gated on Kaggle GPU)
 1. **Kaggle GPU training (QLoRA).** Blocked on Kaggle GPU quota/access. Ready:
    `recipes/qlora-skills.yaml`, `kaggle/notebook_template.py`,
-   `kaggle/requirements.txt`, `data/processed/{train,val,test}.jsonl`
-   (1,483 rows; real split 1186/148/149). To run when GPU available: upload
-   notebook + JSONL, run on P100/T4 (~2-4h) → adapter.
+   `kaggle/requirements.txt`, and the **`ganeshvardhineedi/jd-skills` dataset
+   (uploaded, ready)**. To run when GPU available: pin the dataset to the kernel
+   (so `/kaggle/input/jd-skills/{train,val,test}.jsonl` resolves), run the
+   notebook on P100/T4 (~2-4h) → adapter.
 2. **GGUF merge + quantize.** Blocked on adapter from step 1. Merge +
    `convert_hf_to_gguf.py` + `llama-quantize Q4_K_M` cells documented in
    `plan/tasks-phase3-lora-finetune.md` Task 6.
