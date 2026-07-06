@@ -7,6 +7,22 @@ this account right now** (quota/access). Per the execution contract
 ("stop and report if credentials/quota block the step"), this project is parked
 here until Kaggle GPU quota resets / GPU access is enabled.
 
+## Resume checklist — do NOT start until ALL preconditions hold
+1. **GPU.** Re-run the probe kernel `ganeshvardhineedi/gpu-quota-probe`
+   (`enable_gpu: true`). Proceed **only** if `torch` reports a CUDA build AND
+   `cuda_available: true` (`device_count > 0`, `nvidia-smi` present). If it still
+   reports `torch 2.10.0+cpu` / `cuda_available: false`, stop — no GPU was granted.
+2. **`HF_TOKEN`.** Present in the session (`$env:HF_TOKEN = "hf_..."`) AND set as
+   the `HF_TOKEN` GitHub secret on this repo. Needed only for publish/deploy
+   (steps 3-4 below), which are downstream of the GPU block.
+3. **Then run, in order:** train (QLoRA → adapter) → merge + GGUF Q4_K_M →
+   publish adapter + GGUF to HF Hub (`wargunashes/qwen2.5-1.5b-jd-skills-lora`,
+   `wargunashes/qwen2.5-1.5b-jd-skills-gguf`) → deploy Space
+   `wargunashes/jd-skill-extractor` → wire real base/finetuned predictions into
+   `eval/run_eval.py` and run the live eval.
+   **Pass gate — NOT weakened: holdout ΔF1 ≥ +0.10.** No fake/CPU training; the
+   non-smoke eval exits non-zero on purpose until it uses real predictions.
+
 ## Live GPU probe (2026-07-06) — the gating finding
 Pushed a private `enable_gpu: true` kernel (`ganeshvardhineedi/gpu-quota-probe`)
 that only checks device allocation. Result (from kernel stdout log):
