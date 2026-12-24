@@ -5,6 +5,8 @@ from pathlib import Path
 import pytest
 
 from lora_finetune.data_prep import (
+    clean_description,
+    drop_near_duplicates,
     export_jsonl,
     row_to_instruction,
     split_dataset,
@@ -57,3 +59,27 @@ def test_export_and_split(mini_db: Path, tmp_path: Path):
     export_jsonl(mini_db, out_dir)
     train, val, test = split_dataset(out_dir / "all.jsonl", seed=42)
     assert len(train) + len(val) + len(test) == 2
+
+
+def test_clean_description_strips_double_escaped_html():
+    raw = "&lt;p&gt;Use &lt;b&gt;C++&lt;/b&gt; &amp;amp; Python&lt;/p&gt;&lt;li&gt;SQL&lt;/li&gt;"
+    assert clean_description(raw) == "Use C++ & Python\n- SQL"
+
+
+def test_clean_description_keeps_plain_text_and_comparisons():
+    assert clean_description("latency < 5 ms and > 3 years of Go") == (
+        "latency < 5 ms and > 3 years of Go"
+    )
+
+
+def _example(text: str) -> dict:
+    return row_to_instruction((text, "[]"))
+
+
+def test_drop_near_duplicates_removes_reposts_only():
+    words = [f"word{i}" for i in range(200)]
+    posting = " ".join(words)
+    repost = " ".join([*words[:-1], "changed"])
+    unrelated = " ".join(f"other{i}" for i in range(200))
+    train = [_example(repost), _example(unrelated)]
+    assert drop_near_duplicates(train, [_example(posting)]) == [_example(unrelated)]

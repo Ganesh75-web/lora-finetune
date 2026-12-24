@@ -1,19 +1,22 @@
-"""Skill-extraction eval harness: base vs fine-tuned macro-F1 on holdout + OOD.
+"""Skill-extraction eval harness: base vs fine-tuned macro-F1 on the holdout split.
 
-Smoke mode is fully mocked (no model, no network) so CI is free. Live mode loads
-the trained GGUF adapter (or NVIDIA NIM base-model fallback) — run locally after
-training. Pass: holdout ΔF1 >= +0.10 over base.
+Smoke mode is fully mocked (no model, no network) so CI is free. Live mode scores the
+predictions written by ``colab/train_qlora.py``. Pass: holdout ΔF1 >= +0.10 over base.
 """
 from __future__ import annotations
 
 import argparse
 import json
+import random
 from pathlib import Path
 
+from lora_finetune.baseline import dictionary_predictions, to_row
 from lora_finetune.metrics import parse_skills_json, precision_recall_f1
 
-FIXTURES = Path(__file__).parent / "fixtures"
-RESULTS_PATH = Path(__file__).parent / "results.json"
+ROOT = Path(__file__).parent
+RESULTS_PATH = ROOT / "results.json"
+SMOKE_RESULTS_PATH = ROOT / "results.smoke.json"
+SYSTEMS = ("base", "base_fewshot", "finetuned")
 
 
 def compute_macro_f1(preds: list[str], golds: list[str]) -> float:
@@ -34,80 +37,104 @@ def compare_models(base_f1: float, finetuned_f1: float) -> dict:
     }
 
 
-def _predict_base(_text: str) -> str:
-    """Base Qwen2.5-1.5B-Instruct zero-shot (smoke: deterministic mock)."""
-    return '["python"]'
+def score(preds: list[set[str]], golds: list[set[str]]) -> dict:
+    per_row = [precision_recall_f1(p, g) for p, g in zip(preds, golds, strict=True)]
+    n = len(per_row)
+    return {
+        "precision": round(sum(r[0] for r in per_row) / n, 4),
+        "recall": round(sum(r[1] for r in per_row) / n, 4),
+        "f1": round(sum(r[2] for r in per_row) / n, 4),
+    }
 
 
-def _predict_finetuned(_text: str) -> str:
-    """Fine-tuned adapter (smoke: deterministic mock)."""
-    return '["python", "pytorch"]'
-
-
-def _read_lines(path: Path) -> list[str]:
-    return [ln for ln in path.read_text(encoding="utf-8").strip().split("\n") if ln.strip()]
-
-
-def _eval_split(lines: list[str], predict_fn) -> float:
-    preds, golds = [], []
-    for line in lines:
-        ex = json.loads(line)
-        preds.append(predict_fn(ex["description"]))
-        golds.append(ex["gold"])
-    return compute_macro_f1(preds, golds)
-
-
-def run_eval(smoke: bool = False) -> dict:
-    if not smoke:
-        raise RuntimeError(
-            "Full eval requires a trained adapter and real base/fine-tuned predictions; "
-            "run Kaggle training first, then wire the adapter inference path."
-        )
-
-    # Smoke is a mocked plumbing check — fixture and mock predictions agree so
-    # finetuned demonstrably beats base (does NOT weaken the real ΔF1>=0.10 gate).
-    # gold has both skills; base partial-recall, finetuned perfect.
-    test_lines = [
-        '{"description":"Need Python and PyTorch.","gold":"[\\"python\\", \\"pytorch\\"]"}'
+def paired_delta_ci(
+    a: list[set[str]], b: list[set[str]], golds: list[set[str]], n_boot: int = 5000
+) -> list[float]:
+    """95% bootstrap interval for macro-F1(b) - macro-F1(a), resampling job descriptions."""
+    diffs = [
+        precision_recall_f1(y, g)[2] - precision_recall_f1(x, g)[2] for x, y, g in zip(a, b, golds)
     ]
-    ood_lines = test_lines
+    rng = random.Random(0)
+    means = sorted(sum(rng.choices(diffs, k=len(diffs))) / len(diffs) for _ in range(n_boot))
+    return [round(means[int(n_boot * 0.025)], 4), round(means[int(n_boot * 0.975)], 4)]
 
-    base_test = _eval_split(test_lines, _predict_base)
-    ft_test = _eval_split(test_lines, _predict_finetuned)
-    base_ood = _eval_split(ood_lines, _predict_base)
-    ft_ood = _eval_split(ood_lines, _predict_finetuned)
 
-    holdout = compare_models(base_test, ft_test)
-    ood = compare_models(base_ood, ft_ood)
-    report = {
+def _read_jsonl(path: Path) -> list[dict]:
+    return [json.loads(ln) for ln in path.read_text(encoding="utf-8").splitlines() if ln.strip()]
+
+
+def _smoke_report() -> dict:
+    # Mocked plumbing check: gold has both skills, base finds one, fine-tuned finds both.
+    golds = ['["python", "pytorch"]']
+    holdout = compare_models(
+        compute_macro_f1(['["python"]'], golds), compute_macro_f1(['["python", "pytorch"]'], golds)
+    )
+    return {"holdout": holdout, "pass": holdout["pass"], "smoke": True}
+
+
+def _live_report(predictions: Path, data_dir: Path) -> dict:
+    rows = _read_jsonl(predictions)
+    train, val, test = (
+        [to_row(ex) for ex in _read_jsonl(data_dir / f"{split}.jsonl")]
+        for split in ("train", "val", "test")
+    )
+    golds = [set(r["gold"]) for r in rows]
+    if golds != [g for _, g in test]:
+        raise RuntimeError("predictions do not line up with the holdout split; re-run inference")
+
+    preds = {s: [parse_skills_json(r[s]) for r in rows] for s in SYSTEMS}
+    preds["dictionary"], min_count = dictionary_predictions(train, val, test)
+    systems = {name: score(p, golds) for name, p in preds.items()}
+    for name in SYSTEMS:
+        systems[name]["unparseable"] = sum("[" not in r[name] or "]" not in r[name] for r in rows)
+    systems["dictionary"]["min_count"] = min_count
+
+    holdout = compare_models(systems["base"]["f1"], systems["finetuned"]["f1"])
+    return {
         "holdout": holdout,
-        "ood": ood,
-        "comparison_table": {
-            "split": ["holdout (10%)", "OOD (~100)"],
-            "base_f1": [base_test, base_ood],
-            "finetuned_f1": [ft_test, ft_ood],
-            "delta": [round(ft_test - base_test, 4), round(ft_ood - base_ood, 4)],
+        "n_test": len(rows),
+        "n_train": len(train),
+        "systems": systems,
+        "finetuned_delta_ci95": {
+            other: paired_delta_ci(preds[other], preds["finetuned"], golds)
+            for other in ("base", "base_fewshot", "dictionary")
         },
         "pass": holdout["pass"],
-        "smoke": smoke,
+        "smoke": False,
     }
-    RESULTS_PATH.write_text(json.dumps(report, indent=2), encoding="utf-8")
+
+
+def run_eval(
+    smoke: bool = False,
+    predictions: Path | None = None,
+    data_dir: Path = Path("data/processed"),
+) -> dict:
+    if smoke:
+        report, path = _smoke_report(), SMOKE_RESULTS_PATH
+    elif predictions is None:
+        raise RuntimeError(
+            "Full eval requires a trained adapter and real base/fine-tuned predictions; "
+            "run colab/run.sh first, then pass --predictions."
+        )
+    else:
+        report, path = _live_report(predictions, data_dir), RESULTS_PATH
+    path.write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
     return report
 
 
 def main() -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("--smoke", action="store_true")
+    parser.add_argument("--predictions", type=Path)
+    parser.add_argument("--data", type=Path, default=Path("data/processed"))
     args = parser.parse_args()
     try:
-        report = run_eval(smoke=args.smoke)
+        report = run_eval(args.smoke, args.predictions, args.data)
     except RuntimeError as exc:
         print(json.dumps({"pass": False, "smoke": args.smoke, "error": str(exc)}, indent=2))
         return 1
-    print(json.dumps({"pass": report["pass"], "smoke": report["smoke"]}, indent=2))
-    if not args.smoke and not report["pass"]:
-        return 1
-    return 0
+    print(json.dumps(report, indent=2))
+    return 0 if report["pass"] else 1
 
 
 if __name__ == "__main__":

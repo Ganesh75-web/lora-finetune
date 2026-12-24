@@ -1,7 +1,6 @@
 # Eval fixtures
 
-PLACEHOLDER samples. After training, regenerate from the real holdout split
-(`data/processed/test.jsonl`) and a freshly-scraped OOD set (IDs disjoint from
-all 1,483 training JDs). Each line: `{"description": "...", "gold": "[\"skill\", ...]"}`.
+PLACEHOLDER samples, not used by any result. The live eval scores model predictions against
+`data/processed/test.jsonl`:
 
-Live eval command (post-training): `python eval/run_eval.py` (no `--smoke`).
+    python eval/run_eval.py --predictions outputs/colab-l4/predictions.jsonl

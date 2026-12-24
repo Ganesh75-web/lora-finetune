@@ -1,4 +1,6 @@
-"""Kaggle training notebook (rendered by ``forge train`` or run manually).
+"""SUPERSEDED by ``colab/train_qlora.py``; never run. Kept for reference.
+
+It truncates from the right, which cuts the answer off long examples, and trains on the prompt too.
 
 QLoRA fine-tunes Qwen2.5-1.5B-Instruct on the JD skill-extraction JSONL.
 Run on a Kaggle P100/T4 (or any >=8GB-VRAM GPU). Heavy deps come from the

@@ -16,3 +16,4 @@ outputs/
 *.egg-info/
 dist/
 build/
+eval/results.smoke.json

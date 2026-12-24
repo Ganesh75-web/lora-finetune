@@ -1,34 +1,52 @@
 {
   "holdout": {
-    "base_f1": 0.6666666666666666,
-    "finetuned_f1": 1.0,
-    "delta_f1": 0.3333,
+    "base_f1": 0.1211,
+    "finetuned_f1": 0.7063,
+    "delta_f1": 0.5852,
     "pass": true
   },
-  "ood": {
-    "base_f1": 0.6666666666666666,
-    "finetuned_f1": 1.0,
-    "delta_f1": 0.3333,
-    "pass": true
+  "n_test": 149,
+  "n_train": 1030,
+  "systems": {
+    "base": {
+      "precision": 0.1064,
+      "recall": 0.2083,
+      "f1": 0.1211,
+      "unparseable": 96
+    },
+    "base_fewshot": {
+      "precision": 0.1189,
+      "recall": 0.167,
+      "f1": 0.1301,
+      "unparseable": 121
+    },
+    "finetuned": {
+      "precision": 0.7579,
+      "recall": 0.7047,
+      "f1": 0.7063,
+      "unparseable": 7
+    },
+    "dictionary": {
+      "precision": 0.9732,
+      "recall": 0.8362,
+      "f1": 0.8828,
+      "min_count": 8
+    }
   },
-  "comparison_table": {
-    "split": [
-      "holdout (10%)",
-      "OOD (~100)"
+  "finetuned_delta_ci95": {
+    "base": [
+      0.5198,
+      0.649
     ],
-    "base_f1": [
-      0.6666666666666666,
-      0.6666666666666666
+    "base_fewshot": [
+      0.5119,
+      0.6392
     ],
-    "finetuned_f1": [
-      1.0,
-      1.0
-    ],
-    "delta": [
-      0.3333,
-      0.3333
+    "dictionary": [
+      -0.2179,
+      -0.1369
     ]
   },
   "pass": true,
-  "smoke": true
+  "smoke": false
 }

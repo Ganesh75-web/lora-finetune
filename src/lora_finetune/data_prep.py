@@ -7,8 +7,10 @@ Robust to all three ``skills_json`` shapes seen in the wild:
 """
 from __future__ import annotations
 
+import html
 import json
 import random
+import re
 import sqlite3
 from pathlib import Path
 
@@ -21,6 +23,46 @@ PROMPT_TEMPLATE = (
     "Job description:\n"
     "{description}"
 )
+
+
+def clean_description(text: str) -> str:
+    """Strip the (often double-escaped) HTML that job boards return.
+
+    Raw postings run ~2,100 tokens, half of it markup, which pushed the label past the
+    training context window for most rows.
+    """
+    for _ in range(3):
+        unescaped = html.unescape(text)
+        if unescaped == text:
+            break
+        text = unescaped
+    text = re.sub(r"(?is)<(script|style)\b.*?</\1>", " ", text)
+    text = re.sub(r"(?i)<li\b[^>]*>", "\n- ", text)
+    text = re.sub(r"(?i)<br\s*/?>|</(p|div|h\d|ul|ol|li|tr)>", "\n", text)
+    text = re.sub(r"</?[a-zA-Z][^>]*>", " ", text)
+    text = re.sub(r"[ \t\xa0]+", " ", text)
+    return re.sub(r"\s*\n\s*", "\n", text).strip()
+
+
+def _shingles(text: str, k: int = 8) -> set[tuple[str, ...]]:
+    words = re.findall(r"\w+", text.lower())
+    return {tuple(words[i : i + k]) for i in range(max(1, len(words) - k + 1))}
+
+
+def drop_near_duplicates(
+    train: list[dict], heldout: list[dict], threshold: float = 0.5
+) -> list[dict]:
+    """Remove training rows whose posting is nearly the same as a held-out one.
+
+    Companies repost the same job, so a random split leaks. Held-out rows are never touched.
+    """
+    held = [_shingles(ex["messages"][0]["content"]) for ex in heldout]
+    kept = []
+    for ex in train:
+        own = _shingles(ex["messages"][0]["content"])
+        if all(len(own & h) <= threshold * len(own | h) for h in held):
+            kept.append(ex)
+    return kept
 
 
 def _extract_skill_names(parsed: object) -> list[str]:
@@ -51,9 +93,10 @@ def row_to_instruction(row: tuple) -> dict:
     parsed = json.loads(skills_json)
     skills = _extract_skill_names(parsed)
     normalized = sorted({s.strip().lower() for s in skills if s and s.strip()})
+    prompt = PROMPT_TEMPLATE.format(description=clean_description(description))
     return {
         "messages": [
-            {"role": "user", "content": PROMPT_TEMPLATE.format(description=description.strip())},
+            {"role": "user", "content": prompt},
             {"role": "assistant", "content": json.dumps(normalized)},
         ]
     }
@@ -104,6 +147,9 @@ def main() -> None:
     out = Path(args.out)
     all_path = export_jsonl(Path(args.db), out)
     train, val, test = split_dataset(all_path)
+    n_before = len(train)
+    train = drop_near_duplicates(train, val + test)
+    print(f"dropped {n_before - len(train)} train rows that near-duplicate val/test")
     for name, data in [("train", train), ("val", val), ("test", test)]:
         p = out / f"{name}.jsonl"
         p.write_text("\n".join(json.dumps(x) for x in data) + "\n", encoding="utf-8")

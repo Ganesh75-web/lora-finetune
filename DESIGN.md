@@ -12,9 +12,9 @@ Output: a JSON array of lowercase skill strings.
 Metric: macro-averaged per-JD F1 of extracted skill set vs `skills_json` ground truth.
 
 ## Constraints
-- $0 infra: Kaggle GPU (P100/T4, 30h/wk free), HF Spaces CPU-basic, HF Hub free.
+- Low-cost infra: Colab L4 (~4 compute units per run), HF Spaces CPU-basic, HF Hub free.
 - Windows dev host: heavy GPU deps (bitsandbytes/trl) don't install locally — they
-  live behind the `[train]` extra and run only in the Kaggle kernel.
+  live behind the `[train]` extra and run only on the Colab VM.
 - Data: jd-intel SQLite, `skills_json` column in real shape
   `{"skills": [{"name": ..., "category": ..., "requirement": ...}, ...]}` (NOT a
   bare string array — `data_prep._extract_skill_names` normalizes all three shapes).
@@ -22,11 +22,11 @@ Metric: macro-averaged per-JD F1 of extracted skill set vs `skills_json` ground 
 ## Architecture
 ```
 jd-intel SQLite (1,483 labeled JDs)
-   ↓ data_prep.export_jsonl + split_dataset (80/10/10, seed=42)
+   ↓ data_prep: strip HTML, split 80/10/10 (seed=42), drop train rows close to val/test
 instruction JSONL  (Qwen chat template, JSON-array target)
-   ↓ Kaggle QLoRA (manual: notebook_template.py; forge not built)
+   ↓ QLoRA on a Colab GPU (colab/run.sh → colab/train_qlora.py)
 Qwen2.5-1.5B-Instruct + LoRA adapter (r=16, α=32, NF4 4-bit)
-   ↓ merge_and_unload → convert_hf_to_gguf.py → llama-quantize Q4_K_M
+   ↓ [not done] merge_and_unload → convert_hf_to_gguf.py → llama-quantize Q4_K_M
 HF Hub adapter repo + GGUF repo
    ↓ llama-cpp-python on HF Space (CPU, n_threads=4, n_ctx=2048)
 live demo
@@ -46,9 +46,10 @@ goal only if the first 1.5B run finishes well under budget.
 
 ## Eval strategy (DC3)
 - **Holdout**: 149 JDs (10% test split, never in train/val).
-- **OOD**: ~50-100 fresh JDs scraped post-hoc, IDs disjoint from all 1,483 — guards
+- **OOD (not done)**: ~50-100 fresh JDs scraped post-hoc, IDs disjoint from all 1,483 — guards
   against memorization and measures generalization to new postings.
-- **Comparison**: base `Qwen2.5-1.5B-Instruct` zero-shot vs fine-tuned, same prompt.
+- **Comparison**: base `Qwen2.5-1.5B-Instruct` zero-shot and 3-shot vs fine-tuned, plus a
+  keyword lookup built from the training labels. The lookup is the bar that matters.
 - **Pass gate**: holdout ΔF1 ≥ +0.10 over base (NOT weakened; smoke uses mocked
   predictions on a self-consistent fixture).
 - **Judge**: deterministic set-F1 (no LLM-as-judge spend).
@@ -58,7 +59,7 @@ goal only if the first 1.5B run finishes well under budget.
   Spaces; llama-cpp-python gives sub-second decode. Adapter-only would need a GPU
   endpoint (not free).
 - **Split deps into extras**: keeps `pip install -e ".[dev]"` Windows-safe and CI
-  fast; training deps isolated to the Kaggle kernel that actually needs them.
+  fast; training deps isolated to the Colab VM that actually needs them.
 - **Robust skill parsing**: `_extract_skill_names` + `parse_skills_json` handle
   string-list, dict-list-with-name, and the real nested dict shape, so the same
   code works against the unit-test fixture and the production DB.
@@ -67,8 +68,8 @@ goal only if the first 1.5B run finishes well under budget.
 | Stage | Where | Gated on |
 |---|---|---|
 | data_prep, metrics, eval harness, ruff, pytest, eval --smoke | local + CI | nothing external |
-| QLoRA training (notebook_template.py) | Kaggle GPU | `HF_TOKEN` + GPU quota |
-| GGUF merge + convert | Kaggle GPU | trained adapter |
+| QLoRA training + inference (colab/run.sh) | Colab GPU | compute units |
+| GGUF merge + convert (not done) | any machine | trained adapter |
 | adapter + GGUF publish | HF Hub | `HF_TOKEN` |
 | live demo | HF Space CPU | published GGUF |
-| full holdout + OOD eval | local post-train | trained model |
+| full holdout eval | local | predictions from the Colab run |
