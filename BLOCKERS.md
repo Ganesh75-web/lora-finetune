@@ -15,7 +15,3 @@ Publishing the adapter as a "skill extractor" would oversell it. The case study 
 ## Not done
 - **Out-of-distribution eval.** The planned set of fresh postings was never collected;
   `eval/fixtures/*.jsonl` are placeholders.
-
-## Known issue
-- GitHub Actions did not run on this account when last checked (2026-07-06), so the CI badge may
-  show "no status".

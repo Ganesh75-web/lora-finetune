@@ -1,7 +1,7 @@
 # lora-finetune — QLoRA JD skill extractor
 
-[![CI](https://github.com/vardhineediganesh877-ui/lora-finetune/actions/workflows/ci.yml/badge.svg)](https://github.com/vardhineediganesh877-ui/lora-finetune/actions/workflows/ci.yml)
-[![repo](https://img.shields.io/badge/repo-vardhineediganesh877--ui%2Flora--finetune-blue)](https://github.com/vardhineediganesh877-ui/lora-finetune)
+[![CI](https://github.com/Ganesh75-web/lora-finetune/actions/workflows/ci.yml/badge.svg)](https://github.com/Ganesh75-web/lora-finetune/actions/workflows/ci.yml)
+[![repo](https://img.shields.io/badge/repo-Ganesh75--web%2Flora--finetune-blue)](https://github.com/Ganesh75-web/lora-finetune)
 
 QLoRA fine-tune of **Qwen2.5-1.5B-Instruct** to pull technical skills out of job descriptions,
 tested against the cheap alternative: a keyword lookup.
