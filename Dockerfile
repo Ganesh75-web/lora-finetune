@@ -1,4 +1,4 @@
-# lora-finetune CI/dev image (CPU only — training runs on Kaggle GPU).
+# lora-finetune CI/dev image (CPU only — training runs on a Colab GPU).
 # HF Space demo has its own image under space/.
 FROM python:3.11-slim
 

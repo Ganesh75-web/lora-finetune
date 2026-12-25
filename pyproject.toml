@@ -12,7 +12,7 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
-# Heavy GPU deps used only by the Kaggle training notebook (forge train).
+# Heavy GPU deps used only for GPU training (colab/run.sh installs its own).
 # NOT installed in CI / local dev — keeps Windows install safe and fast.
 train = [
   "transformers>=4.47.1",
@@ -46,3 +46,4 @@ select = ["E", "F", "I", "UP"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+pythonpath = ["."]  # tests import eval/, which is not part of the package
